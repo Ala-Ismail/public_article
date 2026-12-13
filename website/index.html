@@ -93,6 +93,7 @@
         <div>
           <p class="kicker">The RTL habit</p>
           <h2 id="rtl-title">Read the registers.</h2>
+          <p>An FPGA engineer who knows basic C can often follow the calculation in a firmware loop on the first pass. For an embedded engineer learning RTL, familiar syntax can describe a new execution model. A loop can describe hardware that works on several channels during the same cycle.</p>
           <p>Knowing a peripheral’s register map gets your driver talking to it. Designing the peripheral means deciding what happens when events share a clock edge.</p>
           <p>Suppose firmware clears a completion flag on the same edge that a new completion arrives. If the clear takes priority and the flag is the only record, firmware can lose the event. Read the RTL and simulate that edge.</p>
         </div>
