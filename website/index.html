@@ -94,16 +94,19 @@
           <p class="kicker">The RTL habit</p>
           <h2 id="rtl-title">Read the registers.</h2>
           <p>An FPGA engineer who knows basic C can often follow the calculation in a firmware loop on the first pass. For an embedded engineer learning RTL, familiar syntax can describe a new execution model. A loop can describe hardware that works on several channels during the same cycle.</p>
+          <p>In SystemVerilog, separate blocks and module-level <code>assign</code> statements run concurrently. Statements inside a <code>begin</code>/<code>end</code> block execute in source order when the block is triggered. With <code>&lt;=</code>, register updates are scheduled together for the same edge.</p>
           <p>Knowing a peripheral’s register map gets your driver talking to it. Designing the peripheral means deciding what happens when events share a clock edge.</p>
           <p>Suppose firmware clears a completion flag on the same edge that a new completion arrives. If the clear takes priority and the flag is the only record, firmware can lose the event. Read the RTL and simulate that edge.</p>
         </div>
         <figure class="code-card">
-          <figcaption>Two registers, one rising edge</figcaption>
+          <figcaption>One clocked block and one concurrent assignment</figcaption>
           <pre><code><span class="syntax">always_ff</span> @(posedge clk) begin
     stage_a &lt;= input_sample;
     stage_b &lt;= stage_a;
-end</code></pre>
-          <p>If <code>stage_a</code> held 7 and the input was 11, the new values are <strong>11 in A</strong> and <strong>7 in B</strong>. Both registers capture values from before the edge.</p>
+end
+
+<span class="syntax">assign</span> over_limit = stage_b &gt; threshold;</code></pre>
+          <p>If <code>stage_a</code> held 7 and the input was 11, the new values are <strong>11 in A</strong> and <strong>7 in B</strong>. Both registers capture values from before the edge. The comparator responds when B or the threshold changes.</p>
         </figure>
       </div>
     </section>

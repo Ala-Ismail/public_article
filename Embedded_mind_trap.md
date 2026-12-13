@@ -20,16 +20,22 @@ Start by reading one small block closely enough to answer four questions. What s
 
 A firmware function runs when something calls it. A module in synthesizable RTL describes logic that exists after configuration. Two instantiated modules can each accept work on the same clock edge. Registers capture their next values on the active edge, subject to their enables and resets. Between edges, combinational logic computes from its inputs and the current register values.
 
-Consider these two lines in a SystemVerilog datapath. Reset and validity are omitted to show the data movement.
+### Concurrent and sequential statements
+
+In SystemVerilog, module-level `assign` statements and separate `always` blocks are concurrent. Each responds to its own inputs or triggering events. Inside a `begin`/`end` block, procedural statements execute in source order when the block runs. The type of assignment determines when its destination changes. Source order alone never schedules a new clock edge.
+
+Consider this SystemVerilog datapath. Reset and validity are omitted to show the data movement.
 
 ```systemverilog
 always_ff @(posedge clk) begin
     stage_a <= input_sample;
     stage_b <= stage_a;
 end
+
+assign over_limit = stage_b > threshold;
 ```
 
-If `stage_a` holds 7 and `input_sample` is 11 just before the edge, `stage_a` takes 11 and `stage_b` takes 7. Both right-hand sides use values from before the edge. Read the code as two registers advancing together. If the input can contain gaps, the design also needs a way to indicate which captured values are valid.
+At the rising edge, the block evaluates the two right-hand sides in order. Both assignments use `<=`, which schedules their updates for later in the same simulation time step. If `stage_a` holds 7 and `input_sample` is 11 just before the edge, `stage_a` takes 11 and `stage_b` takes 7. In hardware, the two registers capture their inputs on the same edge. The concurrent `assign` describes a comparator that responds whenever `stage_b` or `threshold` changes. Its dependency on `stage_b` determines when the new comparison becomes available. If the input can contain gaps, the design also needs a way to indicate which captured values are valid.
 
 A finite, statically bounded loop in synthesizable RTL can describe logic for all iterations within the same cycle. Whether it produces independent lanes or a chain of dependent operations comes from the expressions and data dependencies. To process one channel per cycle with shared arithmetic, describe the registers, channel index, and control that steer the data across successive edges. With high-level synthesis, inspect the generated schedule and resource reports to see how the tool implemented that choice.
 
