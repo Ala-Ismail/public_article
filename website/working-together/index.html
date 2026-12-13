@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How embedded software and FPGA engineers partition a system, design a shared interface, and debug continuous data acquisition together.">
+  <meta name="theme-color" content="#101b2a">
+  <title>How Embedded and FPGA Engineers Complement One Another</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="top">
+    <div class="shell header-inner">
+      <a class="brand" href="../">Firmware <span aria-hidden="true">→</span> FPGA</a>
+      <nav class="guide-nav" aria-label="Guides">
+        <a href="../">The Mind Trap</a>
+        <a href="./" aria-current="page">Working Together</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero collaboration-hero" aria-labelledby="title">
+      <div class="shell collaboration-inner">
+        <div>
+          <p class="kicker">Hardware–firmware collaboration</p>
+          <h1 id="title">How Embedded and FPGA Engineers <em>Complement One Another</em></h1>
+          <p class="hero-summary">A continuous acquisition system shows how the two disciplines share decisions about timing, data movement, and recovery.</p>
+          <a class="button primary" href="#acquisition">Follow the acquisition example <span aria-hidden="true">↓</span></a>
+        </div>
+        <img class="collaboration-image" src="../assets/acquisition-hardware.webp" width="1200" height="900" fetchpriority="high" alt="Two circuit boards connected by a ribbon cable, with eight coaxial sensor inputs on the acquisition board.">
+      </div>
+    </section>
+
+    <div class="section-index">
+      <nav class="shell" aria-label="On this page">
+        <a href="#acquisition">Acquisition</a>
+        <a href="#handoff">Interface</a>
+        <a href="#debug">Verification and debug</a>
+      </nav>
+    </div>
+
+    <section class="section shell" id="acquisition" aria-labelledby="acquisition-title">
+      <h2 id="acquisition-title">Decide where the work runs</h2>
+      <p class="section-intro">An instrument has eight sensors, each producing 100,000 samples per second. Each sample becomes an eight-byte record containing data and metadata. The team needs to sustain that rate and handle pauses in the software consumer.</p>
+
+      <figure class="flow-figure">
+        <ol class="data-flow">
+          <li><strong>Sensors</strong><span>Eight sample streams</span></li>
+          <li><strong>FPGA</strong><span>Capture and timestamp</span></li>
+          <li><strong>DMA and memory</strong><span>Transfer record blocks</span></li>
+          <li><strong>Firmware</strong><span>Consume, store, or send</span></li>
+        </ol>
+        <figcaption>Firmware sends configuration back to the FPGA and reads counters that show how far records have progressed.</figcaption>
+      </figure>
+
+      <div class="architecture-notes">
+        <article>
+          <h3>FPGA capture and buffering</h3>
+          <p>The FPGA captures and timestamps samples at the acquisition boundary, then assembles records. The stream runs at 6.4 MB/s. A 100 ms consumer pause requires at least 640,000 bytes of free buffering along the path before framing and margin.</p>
+        </article>
+        <article>
+          <h3>Firmware delivery and recovery</h3>
+          <p>Firmware services completed DMA blocks, passes records to storage or the network, and reports stalled consumers. The team checks that delivery can run faster than 6.4 MB/s after a pause so the accumulated backlog can drain.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="context-section" id="handoff" aria-labelledby="handoff-title">
+      <div class="section shell">
+        <h2 id="handoff-title">Write the interface contract together</h2>
+        <div class="reading-grid">
+          <article>
+            <h3>Apply configuration at a known boundary</h3>
+            <p>Firmware writes the pending channel mask, sampling period, and threshold, then issues a commit. The FPGA applies the complete set at the agreed sample boundary and reports its configuration version. Carrying that version in the records lets firmware identify where the change took effect.</p>
+          </article>
+          <article>
+            <h3>Agree on buffer ownership</h3>
+            <p>A DMA engine owns each submitted buffer until transfer completion makes it available to software under the platform’s DMA and memory-ordering rules. Once the consumer releases the buffer, the driver can recycle it. The contract defines how each party observes the transfer of ownership.</p>
+          </article>
+          <article>
+            <h3>Batch interrupts and bound the wait</h3>
+            <p>At 800,000 records per second, one interrupt per record would create 800,000 interrupt events per second. With 1,024 records per full block, the nominal rate drops to about 781 block notifications per second, and a block takes 1.28 ms to fill. A timeout or flush can deliver a partial block when acquisition stops.</p>
+          </article>
+          <article>
+            <h3>Define overflow and reset behaviour</h3>
+            <p>Agree on which records may be dropped when storage runs out and how firmware can identify the gap. If the instrument must keep capturing while the processor restarts, check that acquisition still has its clocks, reset state, and access to the memory it needs.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell" id="debug" aria-labelledby="debug-title">
+      <div class="debug-intro">
+        <div>
+          <h2 id="debug-title">Find the missing record together</h2>
+          <p class="section-intro">Give records sequence numbers and define what each counter measures. Associate the FPGA’s capture and transfer events with the driver’s observations by record or block ID. Compare timestamps only when the relationship between the clocks is known.</p>
+        </div>
+        <img class="collaboration-image" src="../assets/debug-bench.webp" width="1200" height="900" alt="Two engineers examining a circuit board and signal traces at an oscilloscope bench." loading="lazy" decoding="async">
+      </div>
+      <div class="architecture-notes debug-notes">
+        <article>
+          <h3>Capture advances, transfers stop</h3>
+          <p>Check queue occupancy, dropped-record counts, and available DMA descriptors. The FPGA trace can show where the stream stalls, while the driver trace shows whether software returned buffers in time.</p>
+        </article>
+        <article>
+          <h3>Transfers complete, delivery stops</h3>
+          <p>Follow the completed block through interrupt handling, descriptor ownership, and the application queue. Compare the sequence range the driver received with the range the application consumed.</p>
+        </article>
+      </div>
+      <p class="guide-reference">Exercise both paths by delaying the consumer, changing configuration during capture, and restarting the processor. For each test, agree on the expected sequence numbers, overflow counts, and configuration versions before running it.</p>
+    </section>
+
+    <aside class="shell guide-next" aria-labelledby="next-guide-title">
+      <div>
+        <h2 id="next-guide-title">Explore the datapath one cycle at a time</h2>
+        <p>Compare a scalar firmware loop with four FPGA lanes in the interactive timing example.</p>
+      </div>
+      <a class="button secondary" href="../#parallelism">The Mind Trap <span aria-hidden="true">→</span></a>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>How Embedded and FPGA Engineers Complement One Another</span>
+      <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+  </footer>
+</body>
+</html>

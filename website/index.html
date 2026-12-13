@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An illustrated guide for embedded software engineers learning to design parallel FPGA hardware.">
+  <meta name="theme-color" content="#101b2a">
+  <title>The Embedded Software Mind Trap | An illustrated FPGA guide</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="timing.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="top">
+    <div class="shell header-inner">
+      <a class="brand" href="./">Firmware <span aria-hidden="true">→</span> FPGA</a>
+      <nav class="guide-nav" aria-label="Guides">
+        <a href="./" aria-current="page">The Mind Trap</a>
+        <a href="working-together/">Working Together</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <div class="shell hero-inner">
+        <div class="hero-copy">
+          <p class="kicker">A guide for embedded software engineers</p>
+          <h1 id="title">The Embedded<br class="title-break"> Software<br class="title-break"> <em>Mind Trap</em></h1>
+          <p>On a CPU, you schedule work on the hardware you have. On an FPGA, you design the hardware that does the work.</p>
+          <a class="button primary" href="#parallelism">Explore the timing <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-art" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <div class="section-index">
+      <nav class="shell" aria-label="On this page">
+        <a href="#parallelism">Parallelism</a>
+        <a href="#rtl">RTL</a>
+        <a href="#review">Design review</a>
+        <a href="#context">Further reading</a>
+      </nav>
+    </div>
+
+    <section class="section shell" id="parallelism" aria-labelledby="parallelism-title">
+      <p class="kicker">The execution model</p>
+      <h2 id="parallelism-title">Four channels. Two ways to run them.</h2>
+      <p class="section-intro">Four sensor samples arrive together. Each needs a multiply, an add, and a threshold comparison. Watch what shares hardware and what can run at the same time.</p>
+
+      <figure class="timing" aria-label="Four-channel timing comparison">
+        <div class="timing-top">
+          <div class="mode-switch" role="group" aria-label="Architecture" hidden>
+            <button type="button" data-mode="cpu" aria-pressed="true">Single-core CPU</button>
+            <button type="button" data-mode="fpga" aria-pressed="false">Four FPGA lanes</button>
+          </div>
+          <p id="timing-unit">Scalar loop · conceptual turns</p>
+        </div>
+        <table class="schedule" aria-label="Single-core CPU schedule">
+          <thead><tr><th scope="col">Channel</th><th scope="col">Turn 1</th><th scope="col">Turn 2</th><th scope="col">Turn 3</th><th scope="col">Turn 4</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">CH 0</th><td class="work">Calculate</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><th scope="row">CH 1</th><td>—</td><td class="work">Calculate</td><td>—</td><td>—</td></tr>
+            <tr><th scope="row">CH 2</th><td>—</td><td>—</td><td class="work">Calculate</td><td>—</td></tr>
+            <tr><th scope="row">CH 3</th><td>—</td><td>—</td><td>—</td><td class="work">Calculate</td></tr>
+          </tbody>
+        </table>
+        <div class="timing-bottom">
+          <p id="timing-caption" aria-live="polite">The scalar loop visits one channel at a time. A turn represents a whole calculation and can span many CPU cycles.</p>
+          <div class="step-controls" hidden>
+            <button type="button" id="reset">Reset</button>
+            <button type="button" id="step">Step <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <noscript><p class="no-js">In the FPGA version, four lanes multiply in the first cycle, add in the second, and compare in the third. All four results are registered at edge 3.</p></noscript>
+      </figure>
+
+      <div class="architecture-notes">
+        <article>
+          <h3>Share a lane</h3>
+          <p>One pipelined lane can accept one sample per cycle. At 100 MHz it handles four samples every 40 ns, with no spare capacity to drain a backlog while arrivals continue at that rate.</p>
+        </article>
+        <article>
+          <h3>Replicate the lane</h3>
+          <p>Four lanes can accept a whole group on one edge. Each lane has its own arithmetic and the data path has to supply all four samples together.</p>
+        </article>
+      </div>
+      <p class="guide-reference">How do those samples reach the application? <a href="working-together/#acquisition">Follow the data from capture to firmware <span aria-hidden="true">→</span></a></p>
+    </section>
+
+    <section class="rtl-section" id="rtl" aria-labelledby="rtl-title">
+      <div class="section shell rtl-layout">
+        <div>
+          <p class="kicker">The RTL habit</p>
+          <h2 id="rtl-title">Read the registers.</h2>
+          <p>Knowing a peripheral’s register map gets your driver talking to it. Designing the peripheral means deciding what happens when events share a clock edge.</p>
+          <p>Suppose firmware clears a completion flag on the same edge that a new completion arrives. If the clear takes priority and the flag is the only record, firmware can lose the event. Read the RTL and simulate that edge.</p>
+        </div>
+        <figure class="code-card">
+          <figcaption>Two registers, one rising edge</figcaption>
+          <pre><code><span class="syntax">always_ff</span> @(posedge clk) begin
+    stage_a &lt;= input_sample;
+    stage_b &lt;= stage_a;
+end</code></pre>
+          <p>If <code>stage_a</code> held 7 and the input was 11, the new values are <strong>11 in A</strong> and <strong>7 in B</strong>. Both registers capture values from before the edge.</p>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section shell review-layout" id="review" aria-labelledby="review-title">
+      <div>
+        <p class="kicker">Before writing RTL</p>
+        <h2 id="review-title">Sketch the circuit and the cycles.</h2>
+      </div>
+      <ul class="review-list">
+        <li>Draw the registers, arithmetic lanes, and memories. Mark which resources take turns.</li>
+        <li>Follow two sample groups through consecutive cycles, including their valid bits and channel IDs.</li>
+        <li>Calculate throughput and end-to-end latency. Include simultaneous arrivals and downstream stalls.</li>
+        <li>Verify the timing in simulation and check resource use and timing after place and route.</li>
+      </ul>
+    </section>
+
+    <section class="context-section" id="context" aria-labelledby="context-title">
+      <div class="section shell">
+        <p class="kicker">Further reading</p>
+        <h2 id="context-title">From a timing diagram to a working system</h2>
+        <div class="reading-grid">
+          <article>
+            <h3>Embedded systems already do work in parallel</h3>
+            <p>A timer can trigger an ADC while DMA copies an earlier result and the CPU handles a communications task. Those peripherals have their own hardware. This is a useful way into FPGA design. You can build additional blocks with the same autonomy, and you decide how they exchange data and respond when each other is busy. Firmware still has a role in configuration, diagnostics, and decisions that change over time.</p>
+          </article>
+          <article>
+            <h3>A correct calculation can still miss the deadline</h3>
+            <p>At 100 MHz, a design that takes three cycles before accepting the next sample needs twelve cycles to process four samples. A group arrives every four cycles in our example, so the queue grows even when every result is numerically correct. A three-stage pipeline can accept a sample every cycle while each result still takes three cycles to emerge. Its last channel waits three extra cycles to enter the shared lane, so that channel’s result is available 60 ns after the group arrives, assuming no stalls.</p>
+          </article>
+          <article>
+            <h3>Parallel lanes need parallel access to data</h3>
+            <p>Four 16-bit samples every 40 ns amount to 200 MB/s of raw input before adding timestamps or framing. If the memory feeding four lanes can only read one 16-bit sample per cycle, consider a wider word or separate memory banks. Follow the outputs to their consumer too. A FIFO can absorb a bounded pause. If the sensor keeps producing when that FIFO fills, the design needs to define what gets dropped and how firmware learns about it.</p>
+          </article>
+          <article>
+            <h3>Verify events as well as values</h3>
+            <p>Use the firmware calculation as a reference and match the FPGA’s signedness, rounding, and overflow rules. Then drive groups at the specified rate. Verify which channel each result belongs to and when it appears. Exercise stalls and reset with data in flight. If acquisition and processing use unrelated clocks, account for the clock-domain crossing and use an appropriate interface, such as an asynchronous FIFO. Check timing on the placed and routed design before treating a cycle count as a time guarantee.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <aside class="shell guide-next" aria-labelledby="next-guide-title">
+      <div>
+        <h2 id="next-guide-title">Design the hardware–firmware boundary</h2>
+        <p>Follow an acquisition system from deciding where the work runs to diagnosing a missing record.</p>
+      </div>
+      <a class="button secondary" href="working-together/">Working Together <span aria-hidden="true">→</span></a>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>The Embedded Software Mind Trap</span>
+      <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+  </footer>
+</body>
+</html>
