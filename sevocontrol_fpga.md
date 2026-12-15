@@ -198,6 +198,24 @@ If firmware updates dominate the project, raise the algorithm-change weight to 6
 
 A hybrid design can keep the position calculation in RTL while RISC-V generates trajectories, updates parameters and records diagnostics. Apply parameter changes atomically at a sample boundary so an axis never uses a mixture of old and new gains.
 
+## FPGA recommendation
+
+**Choose the Cyclone IV E EP4CE10 for a four-axis position-loop prototype.** It provides room to try either the shared RTL pipeline or a soft RISC-V system on the same device, one build at a time. This comparison stays within Cyclone IV E because the LE estimates above use that family’s architecture.
+
+| Device | Available LEs | M9K blocks | 18 × 18 multipliers | Shared RTL | Parallel RTL | Soft RISC-V |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| EP4CE6 | 6,272 | 30 | 15 | 40% | 59% | 73% |
+| **EP4CE10** | **10,320** | **46** | **23** | **24%** | **36%** | **44%** |
+| EP4CE22 | 22,320 | 66 | 66 | 11% | 16% | 21% |
+
+The last three columns show estimated LE utilization using the upper end of each four-axis budget (2,500, 3,680 and 4,580 LEs respectively). Device capacities come from the *Cyclone IV Device Handbook*, Volume 1, “Cyclone IV Device Family Overview,” Cyclone IV E device resources table. Utilization figures are projections pending a Quartus build.
+
+- **EP4CE6** is a good candidate for shared RTL when the inner loops run elsewhere. Even the generic RISC-V estimate fits on paper, although it leaves only 1,692 LEs for additional logic at the high end.
+- **EP4CE10** leaves 5,740 LEs, 30 M9K blocks and 19 multipliers after the estimated RISC-V system with 16 KiB of local memory. Use that margin to accommodate the actual core configuration, communications and debugging.
+- **EP4CE22** is worth evaluating if the FPGA will also run velocity and current loops. Its 66 multipliers give more room for parallel filters and control arithmetic. Budget those functions separately before committing to the device.
+
+Before selecting a package and speed grade, map all encoder, drive and communication signals to compatible I/O banks. Four quadrature encoders alone need eight A/B inputs, or twelve inputs with individual index signals. Fit the complete design with the intended pin assignments and verify 100 MHz timing across the required operating conditions.
+
 ## Verify the decision
 
 - Replay identical encoder and target traces through a numerical reference model, RTL simulation and firmware. Compare commands at the update edge, including negative errors, wraparound and saturation.
