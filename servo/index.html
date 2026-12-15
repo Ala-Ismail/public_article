@@ -11,7 +11,19 @@
 <a class="source" href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">GitHub <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
 </div>
 <div class="wrap hero">
-<img src="servo.webp" alt="Illustration of a servo motor beside an FPGA board">
+<div class="gallery" role="region" aria-roledescription="carousel" aria-label="Servo system hardware">
+<div class="frames">
+<img src="motor.webp" alt="Blue servo motor with a polished drive shaft" data-title="Servo motor" fetchpriority="high" aria-hidden="false">
+<img src="fpga.webp" alt="FPGA surrounded by illuminated circuit traces" data-title="FPGA controller" aria-hidden="true">
+<img src="axes.webp" alt="Four servo motors arranged in a row" data-title="Four synchronized axes" aria-hidden="true">
+</div>
+<div class="gallerybar" hidden>
+<div class="legend"><b>01 / 03</b> <span>Servo motor</span></div>
+<button class="prev" aria-label="Previous image"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<button class="toggle" aria-label="Pause slideshow"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<button class="next" aria-label="Next image"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+</div>
+</div>
 <div class="intro"><small>Motion control / Design guide</small>
 <h1>Servo position<br>control <span>on FPGA</span></h1>
 <p>Should the position loop run in dedicated logic or on a soft RISC&#8209;V core? Compare both designs for four synchronized axes.</p>

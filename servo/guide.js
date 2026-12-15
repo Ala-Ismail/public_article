@@ -42,3 +42,46 @@ function score(flexible){
 }
 switcher('#decision',score);
 score(false);
+
+const gallery = $('.gallery');
+const slides = [...gallery.querySelectorAll('img')];
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let current = 0;
+let playing = !motion.matches;
+let timer;
+function scheduleSlide(){
+  clearTimeout(timer);
+  const active = playing && !document.hidden;
+  slides.forEach(slide => slide.style.animationPlayState = active ? 'running' : 'paused');
+  if(active) timer = setTimeout(() => changeSlide(1),7000);
+  $('.toggle').setAttribute('aria-label',playing ? 'Pause slideshow' : 'Play slideshow');
+  $('.toggle path').setAttribute('d',playing ? 'M8 5v14M16 5v14' : 'M7 4l12 8-12 8Z');
+  $('.legend').setAttribute('aria-live',playing ? 'off' : 'polite');
+}
+function changeSlide(step,manual=false){
+  if(manual) playing=false;
+  current=(current+step+slides.length)%slides.length;
+  slides.forEach((slide,i)=>slide.setAttribute('aria-hidden',i!==current));
+  $('.legend b').textContent='0'+(current+1)+' / 03';
+  $('.legend span').textContent=slides[current].dataset.title;
+  scheduleSlide();
+}
+$('.prev').onclick=()=>changeSlide(-1,true);
+$('.next').onclick=()=>changeSlide(1,true);
+$('.toggle').onclick=()=>{playing=!playing; scheduleSlide()};
+gallery.addEventListener('keydown',event=>{
+  if(['ArrowLeft','ArrowRight'].includes(event.key)){
+    event.preventDefault();
+    changeSlide(event.key==='ArrowLeft'?-1:1,true);
+  }
+});
+let touchX;
+$('.frames').addEventListener('touchstart',e=>touchX=e.touches[0].clientX,{passive:true});
+$('.frames').addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchX;
+  if(Math.abs(dx)>50) changeSlide(dx<0?1:-1,true);
+});
+document.addEventListener('visibilitychange',scheduleSlide);
+motion.addEventListener('change',()=>{playing=false; scheduleSlide()});
+$('.gallerybar').hidden=false;
+scheduleSlide();
