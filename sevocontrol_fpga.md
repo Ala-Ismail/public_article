@@ -144,7 +144,28 @@ The RTL estimate splits a 33 × 16 multiply across two embedded multipliers. The
 
 For the four-axis timing example, a shared RTL pipeline is a good starting point when multipliers are scarce. To refine the budget, compile each variant for the same part and clock constraint, then compare Quartus Fitter resource usage by entity, embedded multiplier usage, memory blocks and timing slack.
 
-## Choosing an implementation
+## Decision matrix for four synchronized axes
+
+**Start with one shared RTL pipeline** for the fixed proportional controller in this example. It uses two embedded multipliers, has the lowest estimated LE count and can process all four axes well within the timing budget under the stated pipeline assumptions.
+
+First eliminate any design that cannot fit the target device or commit all four commands within 8,000 cycles at 100 MHz. The illustrative firmware path taking 10,400 cycles fails this test. Keep RISC-V as a candidate only if a revised implementation meets the budget under worst-case load.
+
+The matrix assumes a new design with no existing processor. Scores run from 1 (least favorable) to 5 (most favorable). The weights reflect an example project that values timing margin and FPGA resources. Multiply each score by its percentage weight and sum the results.
+
+| Criterion | Weight | Parallel RTL | Shared RTL | Soft RISC-V |
+| --- | ---: | ---: | ---: | ---: |
+| Timing margin and ease of bounding latency | 30% | 5 | 5 | 2 |
+| Low LE usage | 25% | 3 | 5 | 2 |
+| Low embedded multiplier usage | 15% | 1 | 5 | 3 |
+| Low block RAM usage | 10% | 5 | 5 | 2 |
+| Ease of changing the control algorithm | 20% | 2 | 2 | 5 |
+| **Weighted score out of 5** | **100%** | **3.40** | **4.40** | **2.75** |
+
+Both RTL options earn the same timing score because they comfortably meet the same scheduled update edge. Parallel RTL becomes attractive if a tighter deadline leaves too few cycles to process every axis sequentially. RISC-V makes algorithm changes easier. All three options support gain changes through registers.
+
+### When the choice changes
+
+If firmware updates dominate the project, raise the algorithm-change weight to 60% and assign 10% to each other criterion. RISC-V then scores **3.90**, shared RTL **3.20** and parallel RTL **2.60**. The timing and device limits still apply. Replace these illustrative ratings with measurements before selecting the final architecture.
 
 | Design constraint | Preferred starting point |
 | --- | --- |
