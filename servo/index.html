@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Servo position control on an FPGA | Firmware → FPGA</title>
+<title>Dedicated logic or soft RISC-V processors for four synchronized axes</title>
 <link rel="stylesheet" href="style.css">
 <nav class="reader" aria-label="Reading tools" hidden>
 <select aria-label="Jump to section"><option value="top">Overview</option></select>
@@ -13,8 +13,8 @@
 <header id="top" class="wrap">
 <div class="bar"><strong>FIRMWARE → FPGA</strong><button id="print">Print / Save PDF</button></div>
 <small>Technical white paper &nbsp; / &nbsp; Motion control</small>
-<h1>Servo position control<br>on an FPGA</h1>
-<p class="subtitle">Dedicated logic and soft RISC-V processors for four synchronized axes</p>
+<h1>Dedicated logic or soft RISC-V processors for four synchronized axes</h1>
+<p class="subtitle">Servo position control on an FPGA</p>
 <div class="gallery" role="region" aria-roledescription="carousel" aria-label="Servo applications">
 <div class="frames">
 <img src="cnc.webp" alt="Engineer in safety glasses observing a CNC mill through its enclosure" data-title="CNC machining" fetchpriority="high" aria-hidden="false">
@@ -38,6 +38,29 @@
 <main class="wrap">
 <section id="architecture">
 <small>01 / Architecture</small>
+<h2>Four-axis FPGA architecture</h2>
+<figure class="architecture-diagram">
+  <div class="architecture-input">Position targets, gains and feedforward for axes 1–4</div>
+  <div class="architecture-arrow" aria-hidden="true">↓</div>
+  <div class="architecture-fpga">
+    <div class="architecture-timing">
+      <b>Cyclone IV E FPGA</b>
+      <span>Shared hardware timer captures all four axes at 1 kHz and commits their commands together on the next 10 kHz velocity tick.</span>
+    </div>
+    <ol class="architecture-stages">
+      <li><b>Capture inputs</b><span>Decode quadrature and latch encoder counts and targets under one sample ID.</span></li>
+      <li><b>Compute velocity</b><span>One shared RTL pipeline, four parallel RTL pipelines, or a soft RISC-V core with local RAM.</span></li>
+      <li><b>Commit commands</b><span>Stage four velocity commands and check sample IDs and deadline before updating active registers.</span></li>
+    </ol>
+  </div>
+  <div class="architecture-arrow" aria-hidden="true">↓</div>
+  <div class="architecture-signal">Four synchronized velocity commands</div>
+  <ul class="architecture-axes" aria-label="Motor axes">
+    <li>Axis 1</li><li>Axis 2</li><li>Axis 3</li><li>Axis 4</li>
+  </ul>
+  <div class="architecture-feedback"><span aria-hidden="true">↶</span> Each axis runs its own velocity and current loops. Its encoder sends A/B feedback to the FPGA capture block.</div>
+  <figcaption>Figure 1. Four-axis position control with shared hardware timing.</figcaption>
+</figure>
 <div class="row"><h2>Position feedback and command timing</h2>
 <div class="tabs"><button aria-pressed="true">Dedicated RTL</button><button aria-pressed="false">Soft RISC-V</button></div></div>
 <p>Each sample pairs the target with the encoder count. The controller turns their difference into a velocity command for the inner loops.</p>
@@ -45,7 +68,7 @@
 <div class="flow"><div>Position target</div><div>Sample<br>registers</div><div class="calc">Subtract<br>position</div><div class="calc">Multiply<br>by Kp</div><div class="calc">Add &amp;<br>limit</div><div>Command<br>registers</div><div>Inner loops<br>&amp; motor</div></div>
 <div class="feedback"><span>Encoder feedback</span></div>
 </div>
-<aside>Figure 1. Signal path from target position to motor feedback.</aside><p id="description">The sample pulse starts a fixed sequence of arithmetic stages. A shared pipeline processes one axis at a time. Four parallel pipelines can process all axes together.</p>
+<aside>Figure 2. Signal path from target position to motor feedback.</aside><p id="description">The sample pulse starts a fixed sequence of arithmetic stages. A shared pipeline processes one axis at a time. Four parallel pipelines can process all axes together.</p>
 <details open><summary>How the controller calculates velocity</summary>
 <code>v = clamp(Kp × (target − measured) + feedforward, −limit, +limit)</code>
 <p>With zero feedforward, a 200-count error and a gain of 30 per second request 6,000 counts/s. A 5,000 counts/s limit caps the command at 5,000. Widen the operands before subtraction so a large error keeps its sign.</p></details>
@@ -104,7 +127,10 @@
 <ol><li>Replay identical encoder traces through both designs. Check sign, saturation and encoder wraparound.</li><li>Measure the last command commit under maximum load. Verify that a late command cannot mix samples across axes.</li><li>Fit both designs in Quartus and compare timing slack, logic elements, memory and multiplier use.</li></ol>
 
 <h3>References</h3>
-<ol><li><a href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">Servo position control on an FPGA</a>, design assumptions and resource calculations.</li><li>Altera, <i>Cyclone IV Device Handbook</i>, volume 1, “Cyclone IV Device Family Overview.”</li></ol></section></main>
+<ol class="references">
+<li><a href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">Servo position control on an FPGA</a>, design assumptions and resource calculations.</li>
+<li>Altera, <a href="https://docs.altera.com/v/u/docs/654630/cyclone-iv-device-handbook-volume-1-chapter-1-fpga-device-family-overview"><cite>Cyclone IV Device Handbook</cite>, Volume 1, Chapter 1</a>, “FPGA Device Family Overview.”</li>
+</ol></section></main>
 <footer><div class="wrap bar"><a href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">Read the full engineering article <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a><a href="#top">Back to top ↑</a></div></footer>
 <script src="guide.js"></script>
 </html>
