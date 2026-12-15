@@ -60,3 +60,13 @@ header,footer,.lab{background:#1b1b1b;--accent:#dedede}
 .cta:hover{background:white}
 .legend b{color:#ddd}
 .frames{mix-blend-mode:lighten}
+
+/* Lime emphasis on graphite, deep green on light surfaces */
+:root{--lime:#a0f528;--leaf:#396909}
+h1 span,.stats b,.legend b,header small,.lab label b,
+button[aria-pressed=true],header a:not(.cta):is(:hover,:focus-visible),
+footer a:is(:hover,:focus-visible){color:var(--lime)}
+section>small,summary,th a,.pick,.flow .calc{color:var(--leaf)}
+.pick th:first-child{color:var(--leaf)}
+:focus-visible{outline-color:var(--leaf)}
+:is(header,footer,.lab) :focus-visible{outline-color:var(--lime)}
