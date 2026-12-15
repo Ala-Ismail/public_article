@@ -38,8 +38,17 @@ CPU offloading, implementation, verification, and joint debugging.
 ### [Servo position control on an FPGA](sevocontrol_fpga.md)
 
 Compare dedicated RTL with a soft RISC-V controller for four synchronized axes.
-The [interactive guide](website/servo/index.html) at `/servo/` includes architecture
+The [interactive guide](servo/index.html) includes architecture
 diagrams, a timing calculator and a weighted decision matrix.
+
+## Deploy the standalone servo guide
+
+Serve `servo/` as the site root. For a local preview, run
+`python -m http.server 8001 --directory servo` and open `http://localhost:8001/`.
+
+For Cloudflare Pages, create a separate project using the repository root,
+no framework, a blank build command and `servo` as the output directory.
+For direct upload, upload the `servo` folder. All assets are included.
 
 ## Preview and deploy the FPGA guides
 
