@@ -119,3 +119,17 @@ table,.figure,.lab,details{break-inside:avoid}
 .frames img,.frames img[aria-hidden=true],.frames img[aria-hidden=false]{position:static;width:33.33%;height:auto;opacity:1;animation:none;transition:none}
 }
 
+header .gallery{width:100%;--accent:#a0f528}
+header .frames{mask-image:none;mix-blend-mode:normal}
+header .gallerybar{padding-top:10px}
+@media screen{
+header .frames{aspect-ratio:2.15}
+header .frames img{object-position:center 32%}
+header .frames img[aria-hidden=false]{animation:none}
+}
+@media print{
+header .bar{min-height:26px;margin-bottom:10px}
+header h1,header h3{margin:8px 0}
+header .subtitle{font-size:14pt;padding-bottom:8px}
+header nav{padding:10px;gap:5px;grid-template-columns:1fr 1fr}
+}

@@ -9,6 +9,20 @@
 <small>Technical white paper &nbsp; / &nbsp; Motion control</small>
 <h1>Servo position control<br>on an FPGA</h1>
 <p class="subtitle">Dedicated logic and soft RISC-V processors for four synchronized axes</p>
+<div class="gallery" role="region" aria-roledescription="carousel" aria-label="Servo applications">
+<div class="frames">
+<img src="cnc.webp" alt="Engineer in safety glasses observing a CNC mill through its enclosure" data-title="CNC machining" fetchpriority="high" aria-hidden="false">
+<img src="ev.webp" alt="Engineer wearing a teal hijab using a diagnostic tablet beside an EV steering assembly" data-title="EV steering" aria-hidden="true">
+<img src="rover.webp" alt="Engineer inspecting a planetary rover arm in a laboratory" data-title="Space exploration" aria-hidden="true">
+</div>
+<div class="gallerybar" hidden>
+<div class="legend"><b>01 / 03</b> <span>CNC machining</span></div>
+<button class="prev" aria-label="Previous image"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<button class="toggle" aria-label="Pause slideshow"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<button class="next" aria-label="Next image"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+</div>
+</div>
+
 <h3>Abstract</h3>
 <p>A position controller has 100 microseconds to deliver four velocity commands before the next update. With a 20% timing reserve, a 100 MHz design has 8,000 cycles to complete the work. This paper compares three architectures against that deadline and estimates their resource requirements on Cyclone IV E devices.</p>
 <p><b>Principal finding.</b> For a fixed proportional controller, one shared RTL pipeline has the smallest estimated footprint. A soft processor offers greater flexibility when the control algorithm changes frequently, provided its worst-case execution time meets the same deadline.</p>
@@ -82,25 +96,9 @@
 <section id="conclusion"><small>06 / Conclusions</small><h2>Prototype and validation</h2>
 <p>For the four-axis case, start with a shared RTL pipeline on the EP4CE10. Compare it with a VexRiscv build using local instruction and data memory if firmware updates are a priority. The resource counts are planning estimates. Neither implementation has been benchmarked here.</p>
 <ol><li>Replay identical encoder traces through both designs. Check sign, saturation and encoder wraparound.</li><li>Measure the last command commit under maximum load. Verify that a late command cannot mix samples across axes.</li><li>Fit both designs in Quartus and compare timing slack, logic elements, memory and multiplier use.</li></ol>
-<h3>Applications</h3>
-<div class="gallery" role="region" aria-roledescription="carousel" aria-label="Servo applications">
-<div class="frames">
-<img src="cnc.webp" alt="CNC milling machine cutting an aluminum workpiece" data-title="CNC machining" fetchpriority="high" aria-hidden="false">
-<img src="ev.webp" alt="Electric vehicle cutaway showing the steering rack and assist motor" data-title="EV steering" aria-hidden="true">
-<img src="rover.webp" alt="Mars rover positioning its robotic arm over a rock" data-title="Space exploration" aria-hidden="true">
-</div>
-<div class="gallerybar" hidden>
-<div class="legend"><b>01 / 03</b> <span>CNC machining</span></div>
-<button class="prev" aria-label="Previous image"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-<button class="toggle" aria-label="Pause slideshow"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-<button class="next" aria-label="Next image"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
-</div>
-</div>
 
-<aside>Figure 2. Illustrative servo applications in CNC feed axes, electric vehicle steering and planetary rover joints. Each application requires its own timing and safety analysis.</aside>
 <h3>References</h3>
 <ol><li><a href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">Servo position control on an FPGA</a>, design assumptions and resource calculations.</li><li>Altera, <i>Cyclone IV Device Handbook</i>, volume 1, “Cyclone IV Device Family Overview.”</li></ol></section></main>
 <footer><div class="wrap bar"><a href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">Read the full engineering article <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a><a href="#top">Back to top ↑</a></div></footer>
 <script src="guide.js"></script>
 </html>
-
