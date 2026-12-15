@@ -22,7 +22,7 @@ function calculate(){
   $('#cost').textContent = format(cost);
   $('#time').textContent = (used/clock).toFixed(1)+' µs';
   $('#status').textContent = used <= budget ? 'Within budget' : used >= 100*clock ? 'Missed update' : 'Using reserved margin';
-  $('output').style.setProperty('--accent', used <= budget ? '#55e4dc' : '#ffb577');
+  $('output').style.setProperty('--accent', used <= budget ? '#dedede' : '#ffb577');
   $('.track i').style.width = Math.min(100,used/budget*100)+'%';
   $('#budget').textContent = format(used)+' of '+format(budget)+' cycles · '+format((budget-800)/4)+' available per axis';
 }
