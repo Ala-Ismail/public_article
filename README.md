@@ -35,6 +35,12 @@ shared requirements, interface contracts, coordinated changes, and system-level
 evidence. A real-time control example follows the process across architecture,
 CPU offloading, implementation, verification, and joint debugging.
 
+### [Servo position control on an FPGA](sevocontrol_fpga.md)
+
+Compare dedicated RTL with a soft RISC-V controller for four synchronized axes.
+The [interactive guide](website/servo/index.html) at `/servo/` includes architecture
+diagrams, a timing calculator and a weighted decision matrix.
+
 ## Preview and deploy the FPGA guides
 
 From the repository root, run `python -m http.server 8000 --directory website`

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Servo position control on an FPGA | Firmware → FPGA</title>
+<link rel="stylesheet" href="style.css">
+<header id="top">
+<div class="wrap bar">
+<a class="brand" href="#top"><svg width="38" height="32" viewBox="0 0 38 32" aria-hidden="true"><path d="M0 17h8L13 4l8 24 5-17 4 6h8" fill="none" stroke="#46e5df" stroke-width="3" stroke-linejoin="round"/></svg>Firmware <span>→</span> FPGA</a>
+<nav><a href="#architecture">Architecture</a><a href="#timing">Timing</a><a href="#resources">Resources</a><a href="#selection">Selection</a></nav>
+<a class="source" href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">GitHub <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+</div>
+<div class="wrap hero">
+<img src="servo.webp" alt="Illustration of a servo motor beside an FPGA board">
+<div class="intro"><small>Motion control / Design guide</small>
+<h1>Servo position<br>control <span>on FPGA</span></h1>
+<p>Should the position loop run in dedicated logic or on a soft RISC&#8209;V core? Compare both designs for four synchronized axes.</p>
+<div class="links"><a class="cta" href="#architecture">Explore architecture &nbsp; ↓</a><a href="#decision">Decision matrix &nbsp; <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></div></div></div>
+<div class="strip"><div class="wrap stats">
+<div><b>4</b>Servo axes</div><div><b>100 MHz</b>FPGA clock</div><div><b>1 kHz</b>Position loop</div><div><b>10 kHz</b>Velocity loop</div>
+</div></div></header>
+<main class="wrap">
+<section id="architecture">
+<small>01 / Architecture</small>
+<div class="row"><h2>Inside the position loop</h2>
+<div class="tabs"><button aria-pressed="true">Dedicated RTL</button><button aria-pressed="false">Soft RISC-V</button></div></div>
+<p>Each sample pairs the target with the encoder count. The controller turns their difference into a velocity command for the inner loops.</p>
+<div class="figure" aria-live="polite">
+<div class="flow"><div>Position target</div><div>Sample<br>registers</div><div class="calc">Subtract<br>position</div><div class="calc">Multiply<br>by Kp</div><div class="calc">Add &amp;<br>limit</div><div>Command<br>registers</div><div>Inner loops<br>&amp; motor</div></div>
+<div class="feedback"><span>Encoder feedback</span></div>
+</div>
+<p id="description">The sample pulse starts a fixed sequence of arithmetic stages. A shared pipeline processes one axis at a time. Four parallel pipelines can process all axes together.</p>
+<details><summary>How the controller calculates velocity</summary>
+<code>v = clamp(Kp × (target − measured) + feedforward, −limit, +limit)</code>
+<p>With zero feedforward, a 200-count error and a gain of 30 per second request 6,000 counts/s. A 5,000 counts/s limit caps the command at 5,000. Widen the operands before subtraction so a large error keeps its sign.</p></details>
+</section>
+<section id="timing">
+<small>02 / Timing calculator</small><h2>Can all four axes finish in time?</h2>
+<p>The next velocity tick arrives in 100 µs. Reserve 20 µs for margin and 800 cycles for shared firmware overhead. Adjust the clock and execution cost to see when the firmware runs late.</p>
+<div class="lab"><div>
+<label>Clock frequency <b id="mhz"></b><input id="clock" type="range" min="50" max="150" step="5" value="100"></label>
+<label>Cycles per axis <b id="cost"></b><input id="cycles" type="range" min="100" max="3200" step="50" value="1500"></label>
+<button id="reset">Reset example</button></div>
+<output aria-live="polite"><small id="status"></small><strong id="time"></strong><div class="track"><i></i></div><div id="budget"></div></output></div>
+<p>These are example costs. Measure from the encoder snapshot to the final command commit under worst-case bus and interrupt load. Hardware should apply all four commands together on the scheduled tick.</p>
+</section>
+<section id="resources"><small>03 / Hardware budget</small><h2>What fits in the FPGA?</h2>
+<p>Estimated four-axis usage on Cyclone IV E with 32-bit position, a 16-bit gain and quadrature encoders. The budget ends at the velocity command and excludes PWM and the inner loops.</p>
+<div class="scroll"><table>
+<thead><tr><th>Architecture<th>Logic elements<th>18 × 18 multipliers<th>Local RAM</thead>
+<tbody><tr><th>Shared RTL<td>1,490–2,500<td>2<td>None
+<tr><th>Parallel RTL<td>1,940–3,680<td>8<td>None
+<tr><th>Soft RISC-V<td>2,550–4,580<td>4<td>16 KiB
+</table></div>
+<details><summary>Estimated logic elements by block</summary>
+<div class="scroll"><table><thead><tr><th>Block<th>Copies<th>LEs per copy</thead><tbody>
+<tr><th>Encoder, snapshot &amp; command registers<td>Per axis<td>270–420
+<tr><th>Timer &amp; deadline checks<td>Once<td>60–120
+<tr><th>RTL arithmetic &amp; control<td>Per pipeline<td>200–410
+<tr><th>Shared RTL routing<td>Once if shared<td>150–300
+<tr><th>RV32I core<td>Once in firmware design<td>1,000–2,000
+<tr><th>Multiply extension &amp; bus<td>Once in firmware design<td>250–550
+<tr><th>Bus selection<td>Per axis in firmware design<td>40–80
+</table></div></details></section>
+<section id="selection"><small>04 / Device selection</small><h2>Start with the EP4CE10</h2>
+<img class="chip" src="chip.webp" alt="Illustrative close-up of a chip on a circuit board" loading="lazy">
+<p>The EP4CE10 leaves 5,740 logic elements at the high end of the RISC-V estimate. Choose the EP4CE6 for a smaller shared RTL prototype or evaluate the EP4CE22 if the inner loops will also move onto the FPGA.</p>
+<div class="scroll"><table><thead><tr><th>Cyclone IV E<th>LEs<th>Shared RTL<th>Parallel RTL<th>RISC-V</thead><tbody>
+<tr><th>EP4CE6<td>6,272<td>40%<td>59%<td>73%
+<tr class="pick"><th>EP4CE10<td>10,320<td>24%<td>36%<td>44%
+<tr><th>EP4CE22<td>22,320<td>11%<td>16%<td>21%
+</table></div>
+<p>Percentages use the upper LE estimates. Confirm fit, I/O bank compatibility and 100 MHz timing in Quartus before selecting a package and speed grade.</p>
+<h3>Which soft core?</h3>
+<div class="scroll"><table><thead><tr><th>Core<th>Reason to prototype<th>Check first</thead><tbody>
+<tr><th><a href="https://github.com/SpinalHDL/VexRiscv">VexRiscv <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a><td>First choice for separate instruction and data paths<td>Multiplier mapping and timing
+<tr><th><a href="https://github.com/YosysHQ/picorv32">PicoRV32 <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a><td>Compact Verilog implementation<td>Interrupt wrapper and shared bus stalls
+<tr><th><a href="https://github.com/stnolting/neorv32">NEORV32 <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a><td>VHDL system with integrated peripherals<td>Quartus support and peripheral cost
+</table></div></section>
+<section id="decision"><small>05 / Decision matrix</small><h2>Choose a design priority</h2>
+<p>Score each option from 1 to 5, with 5 most favorable. Compare the default weights with a project that prioritizes frequent firmware changes.</p>
+<div class="tabs"><button aria-pressed="true">Timing &amp; resources</button><button aria-pressed="false">Firmware flexibility</button></div>
+<div class="scroll"><table><thead><tr><th>Criterion<th>Weight<th>Shared RTL<th>Parallel RTL<th>RISC-V</thead><tbody id="scores"></tbody></table></div>
+<h3 id="winner" aria-live="polite"></h3><p>These ratings are illustrative. Rule out any design that misses the deadline or exceeds device capacity. A hybrid can keep the position calculation in RTL and use firmware for trajectories, gain updates and diagnostics.</p>
+</section></main>
+<footer><div class="wrap bar"><a href="https://github.com/Ala-Ismail/public_article/blob/main/sevocontrol_fpga.md">Read the full engineering article <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a><a href="#top">Back to top ↑</a></div></footer>
+<script src="guide.js"></script>
+</html>
