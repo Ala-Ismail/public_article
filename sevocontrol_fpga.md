@@ -28,6 +28,17 @@ Use the same sample instant, gain, rounding rule and limits in both implementati
 
 ## Option 1 — Dedicated logic in RTL
 
+~~~mermaid
+flowchart LR
+    A[Encoder decoder] --> B[Snapshot]
+    T[Trajectory] --> B
+    B --> C[Subtract] --> D[Multiply by Kp] --> E[Add and limit]
+    B -->|Feedforward| E
+    E --> F[Command registers] --> G[Velocity loop]
+    H[Timer] --> B
+    H -->|Update| F
+~~~
+
 Implement each operation as a hardware stage. A sample pulse captures the encoder count and the corresponding trajectory point together.
 
 | Stage | Hardware operation |
@@ -45,6 +56,20 @@ Once timing closes, a pipeline without stalls has a fixed latency in clock cycle
 Gains and limits can remain programmable through registers. Changing the arithmetic structure or adding a filter usually requires a new FPGA build.
 
 ## Option 2 — A soft RISC-V controller
+
+~~~mermaid
+flowchart LR
+    A[Encoder decoder] --> B[Snapshot]
+    T[Trajectory] --> B
+    B --> C[Register bus]
+    C <--> D[RISC-V core]
+    D <--> M[Local RAM]
+    D <--> P[Multiplier]
+    C --> F[Command registers] --> G[Velocity loop]
+    H[Timer] --> B
+    H -->|Interrupt| D
+    H -->|Update| F
+~~~
 
 Instantiate a RISC-V processor in the FPGA fabric. Keep encoder decoding, synchronous sampling and command timing in hardware. Expose captured inputs and pending outputs as memory-mapped registers.
 
@@ -76,6 +101,48 @@ If firmware spends 800 cycles on shared overhead, it has (8,000 − 800) / 4 = *
 For comparison, a shared RTL pipeline with five cycles of latency that accepts one axis per cycle would deliver the fourth result eight cycles after accepting the first. This assumes all inputs are already available and the output can accept one result per cycle.
 
 If both designs meet the same update edge, the motor sees the same scheduled delay. Finishing earlier gives the RTL design more timing margin. Reducing the actual control delay requires an earlier handoff to the inner loop.
+
+## Estimated logic element count
+
+These are **pre-synthesis planning estimates** for an Intel Cyclone IV FPGA. One logic element (LE) contains a four-input lookup table and a register. The ranges allow for differences in register packing and control logic. They are engineering estimates without a Quartus build. Other FPGA families use different resource units.
+
+Assume 32-bit position and velocity, a 33-bit signed error, a 16-bit fixed-point gain and a quadrature encoder per axis. The budget starts at the encoder pins and trajectory inputs and ends at the velocity command. It excludes trajectory generation, inner loops, PWM and debug interfaces.
+
+### Block budget
+
+| Hardware block | Copies | Estimated LEs per copy |
+| --- | --- | ---: |
+| Encoder synchronizer, quadrature decoder and counter | Per axis | 50–90 |
+| Position, target, feedforward and parameter registers | Per axis | 150–220 |
+| Pending and active command registers, valid flag | Per axis | 70–110 |
+| Sample timer, update logic and deadline check | Once | 60–120 |
+| **RTL only** | | |
+| Error subtractor and pipeline registers | Per pipeline | 35–70 |
+| Partial product addition and scaling | Per pipeline | 40–90 |
+| Feedforward adder, rounding and saturation | Per pipeline | 100–200 |
+| Pipeline control and sample tags | Per pipeline | 25–50 |
+| Axis selector, sequencer and result routing | Only for four axes sharing one pipeline | 150–300 |
+| **RISC-V only** | | |
+| Small RV32I core with register file and interrupt support | Once | 1,000–2,000 |
+| Hardware multiply extension and result selection | Once | 100–250 |
+| Local memory interface, address decoding and register bus | Once | 150–300 |
+| Additional read multiplexing and write selection | Per axis | 40–80 |
+
+### Total estimated resources
+
+| Implementation | Estimated LEs | 18 × 18 embedded multipliers | Local program and data RAM |
+| --- | ---: | ---: | ---: |
+| One axis, dedicated RTL | 530–1,010 | 2 | None |
+| One axis, RISC-V | 1,620–3,080 | 4 | 16 KiB |
+| Four axes, four RTL pipelines | 1,940–3,680 | 8 | None |
+| Four axes, one shared RTL pipeline | 1,490–2,500 | 2 | None |
+| Four axes, one RISC-V core | 2,550–4,580 | 4 | 16 KiB |
+
+The shared blocks consume 270–420 LEs per axis plus 60–120 LEs for timing. Each RTL pipeline adds 200–410 LEs. For example, the low estimate for four axes sharing one pipeline is 4 × 270 + 60 + 200 + 150 = **1,490 LEs**.
+
+The RTL estimate splits a 33 × 16 multiply across two embedded multipliers. The processor estimate assumes a parallel 32 × 32 multiplier, no cache or divider, and 8 KiB each for code and data. A 32-bit-wide RAM configuration using 256 × 32 words per M9K requires 16 M9K blocks for those memories. Firmware must handle the extra error bit explicitly. If the design already has a suitable CPU and spare memory, count only the additional peripherals and any required upgrades.
+
+For the four-axis timing example, a shared RTL pipeline is a good starting point when multipliers are scarce. To refine the budget, compile each variant for the same part and clock constraint, then compare Quartus Fitter resource usage by entity, embedded multiplier usage, memory blocks and timing slack.
 
 ## Choosing an implementation
 
