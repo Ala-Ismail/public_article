@@ -144,6 +144,28 @@ The RTL estimate splits a 33 × 16 multiply across two embedded multipliers. The
 
 For the four-axis timing example, a shared RTL pipeline is a good starting point when multipliers are scarce. To refine the budget, compile each variant for the same part and clock constraint, then compare Quartus Fitter resource usage by entity, embedded multiplier usage, memory blocks and timing slack.
 
+## Evaluating soft RISC-V cores
+
+**Prototype VexRiscv first** if the position loop runs in firmware. Its configurable multiplier and separate instruction and data buses suit the two local RAM banks in this example. Use simple uncached buses, machine-mode interrupts and the hardware multiplier. Keep the sample timer and the four-axis commit register in RTL.
+
+| Core and configuration | Why choose it | What to check on Cyclone IV |
+| --- | --- | --- |
+| [VexRiscv](https://github.com/SpinalHDL/VexRiscv#mulplugin) with `IBusSimplePlugin`, `DBusSimplePlugin`, `CsrPlugin` and `MulPlugin` | Separate instruction and data paths can overlap fetches with data accesses. The multiplier supports both halves of a 32-bit product. | Generate Verilog with SpinalHDL and save the configuration. Check how Quartus maps the partial products and whether the accumulation path meets 100 MHz. |
+| [PicoRV32](https://github.com/YosysHQ/picorv32#custom-instructions-for-irq-handling) with `ENABLE_IRQ` and `ENABLE_FAST_MUL` | A compact Verilog candidate when LE use is the main constraint. Compare the iterative multiplier if embedded multipliers are scarce. | Its native interface shares instruction and data traffic. Include the custom interrupt wrapper and all memory stalls in the cycle count. |
+| [NEORV32](https://github.com/stnolting/neorv32) with Zmmul and internal instruction and data memories | A VHDL system with integrated memories, interrupt support and a software framework. Zmmul supplies multiplication without a hardware divider. | Disable unused peripherals, check the selected Quartus version's VHDL support and include the servo register interface in the build. |
+
+### What determines the winner?
+
+The simple control law needs only four gain products per update. Even an extra 40 cycles per product would cost just 160 cycles, or 2% of the 8,000-cycle budget, **if each product took one multiply**. The actual error is 33 bits wide. A 32-bit multiply can lose the sign of a large error before the command reaches the limiter.
+
+For the reference implementation, widen both positions to signed 64-bit values before subtraction and keep the product in 64 bits. Inspect the compiled code for high-word multiplies and library calls. Test both extreme position differences and confirm that the limited velocity has the correct sign.
+
+1. Build the same four-axis routine for each core with matching ISA flags. Include interrupt entry, context save, register reads and the final commit. Verify that code fits in 8 KiB and data plus stack fit in 8 KiB.
+2. Count cycles in hardware from the snapshot pulse to acceptance of the final commit. Exercise maximum bus contention, saturation and interrupt blocking. Use the longest feasible execution path and bounded wait states to establish the deadline margin.
+3. Compare the complete Quartus builds on the same device. Record LEs, M9Ks, embedded multipliers and timing slack. The earlier LE ranges describe a generic system. No individual core has been synthesized or timed for this comparison.
+
+At 100 MHz the limit is 8,000 cycles. If a core can only run at 75 MHz, the same 80 µs allowance gives 6,000 cycles. With 800 cycles of shared overhead, that leaves **1,300 cycles per axis**. Select the smallest implementation that meets the deadline and memory limits with the required margin.
+
 ## Decision matrix for four synchronized axes
 
 **Start with one shared RTL pipeline** for the fixed proportional controller in this example. It uses two embedded multipliers, has the lowest estimated LE count and can process all four axes well within the timing budget under the stated pipeline assumptions.
