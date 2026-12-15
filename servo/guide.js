@@ -94,3 +94,63 @@ window.addEventListener('beforeprint',()=>{
 });
 window.addEventListener('afterprint',()=>collapsed.forEach(item=>item.open=false));
 
+
+(() => {
+  const bar = $('.reader');
+  const menu = $('.reader select');
+  const resume = $('#resume');
+  const status = $('.reader [role=status]');
+  const key = 'servo-white-paper:bookmark';
+  for (const link of document.querySelectorAll('nav[aria-label="Contents"] a')) {
+    menu.add(new Option(link.textContent.replace(/\s+/g,' '), link.hash.slice(1)));
+  }
+  const parts = Array.from(menu.options, option => document.getElementById(option.value));
+  bar.hidden = false;
+  function activePart(){
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 1) return parts.at(-1);
+    const edge = bar.offsetHeight + 12;
+    return parts.filter(part => part.getBoundingClientRect().top <= edge).pop() || parts[0];
+  }
+  function updateMenu(){
+    if(document.activeElement !== menu) menu.value = activePart().id;
+  }
+  menu.onchange = () => {
+    const part = parts[menu.selectedIndex];
+    part.tabIndex = -1;
+    part.focus({preventScroll:true});
+    part.scrollIntoView();
+  };
+  menu.onblur = updateMenu;
+  window.addEventListener('scroll', updateMenu, {passive:true});
+  window.addEventListener('resize', updateMenu);
+  updateMenu();
+
+  let bookmark, notice;
+  function showBookmark(place){
+    const index = parts.findIndex(part => part.id === place?.id);
+    if(index < 0 || !(place.offset >= 0 && place.offset <= 1)) return;
+    bookmark = place;
+    resume.hidden = false;
+    resume.title = 'Resume at ' + menu.options[index].text;
+  }
+  try { showBookmark(JSON.parse(localStorage.getItem(key))); } catch {}
+  $('#savePlace').onclick = () => {
+    const part = activePart();
+    const rect = part.getBoundingClientRect();
+    const offset = Math.min(1,Math.max(0,(bar.offsetHeight - rect.top)/rect.height));
+    showBookmark({id:part.id,offset});
+    try {
+      localStorage.setItem(key,JSON.stringify(bookmark));
+      status.textContent = 'Saved in this browser · ' + menu.selectedOptions[0].text;
+    } catch { status.textContent = 'Storage unavailable. Saved for this page only.'; }
+    clearTimeout(notice);
+    notice = setTimeout(()=>status.textContent='',3000);
+  };
+  resume.onclick = () => {
+    const part = document.getElementById(bookmark.id);
+    const rect = part.getBoundingClientRect();
+    part.tabIndex = -1;
+    part.focus({preventScroll:true});
+    window.scrollBy(0,rect.top + bookmark.offset * rect.height - bar.offsetHeight);
+  };
+})();
