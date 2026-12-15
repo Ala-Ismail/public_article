@@ -85,3 +85,12 @@ document.addEventListener('visibilitychange',scheduleSlide);
 motion.addEventListener('change',()=>{playing=false; scheduleSlide()});
 $('.gallerybar').hidden=false;
 scheduleSlide();
+
+$('#print').onclick=()=>window.print();
+let collapsed=[];
+window.addEventListener('beforeprint',()=>{
+  collapsed=[...document.querySelectorAll('details:not([open])')];
+  collapsed.forEach(item=>item.open=true);
+});
+window.addEventListener('afterprint',()=>collapsed.forEach(item=>item.open=false));
+
